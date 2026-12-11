@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NTTA 2026 Program Monitoring Dashboard | ACAD</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; }
+    .card { background: #ffffff; border-radius: 0.75rem; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); border: 1px solid #e2e8f0; }
+    .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+  <!-- Top Header (TESDA / NTTA ACAD Theme) -->
+  <header class="bg-gradient-to-r from-[#0a2540] via-[#0f3460] to-[#1e40af] text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
+          <span>TESDA • National TVET Trainers Academy (NTTA)</span>
+          <span>•</span>
+          <span class="bg-amber-400/20 border border-amber-300/40 px-2 py-0.5 rounded">ACAD</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold mt-1">2026 Program Monitoring Dashboard</h1>
+        <p class="text-slate-200 text-sm mt-0.5">Program Accomplishment, Modality, Client Type &amp; Gender Analytics</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="syncStatusBadge" class="inline-flex items-center gap-2 bg-white/10 border border-white/20 text-xs px-3 py-2 rounded-lg text-slate-100">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-300 shrink-0"></span>
+          <span id="syncText">Loading data...</span>
+        </div>
+        <button id="exportCsvBtn" class="inline-flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-900 font-semibold text-sm px-4 py-2 rounded-lg transition shadow-sm cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export Filtered CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Filter Bar -->
+    <section class="card p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wide">Filters &amp; Search</h2>
+        <button id="resetFiltersBtn" class="text-xs font-medium text-blue-700 hover:text-blue-900 underline cursor-pointer">Reset All Filters</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-medium text-slate-500 mb-1">Search Program</label>
+          <input id="searchInput" type="text" placeholder="Search title, batch, NC level..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Semester</label>
+          <select id="semesterFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="All">All Semesters</option>
+            <option value="1st Semester">1st Semester (Jan–Jun)</option>
+            <option value="2nd Semester">2nd Semester (Jul–Dec)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Modality</label>
+          <select id="modalityFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="All">All Modalities</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">Client Type</label>
+          <select id="clientFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="All">All Client Types</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-500 mb-1">OPCR Category</label>
+          <select id="opcrFilter" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="All">All Categories</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards (4 Cards) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="card p-5 border-l-4 border-l-blue-700">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Actual Accomplishment</p>
+        <p id="kpiTotalParticipants" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+        <p id="kpiParticipantsSub" class="text-xs text-slate-500 mt-1">Trained / assessed participants</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-amber-500">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Programs &amp; Segments</p>
+        <p id="kpiPrograms" class="text-3xl font-bold text-slate-900 mt-1">0</p>
+        <p id="kpiProgramsSub" class="text-xs text-slate-500 mt-1">0 monitoring record(s)</p>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-pink-600">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Female Participants</p>
+        <div class="flex items-baseline gap-2 mt-1">
+          <p id="kpiFemale" class="text-3xl font-bold text-slate-900">0</p>
+          <span id="kpiFemalePct" class="text-sm font-semibold text-pink-600">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
+          <div id="kpiFemaleBar" class="bg-pink-500 h-2 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="card p-5 border-l-4 border-l-sky-600">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Male Participants</p>
+        <div class="flex items-baseline gap-2 mt-1">
+          <p id="kpiMale" class="text-3xl font-bold text-slate-900">0</p>
+          <span id="kpiMalePct" class="text-sm font-semibold text-sky-600">0%</span>
+        </div>
+        <div class="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
+          <div id="kpiMaleBar" class="bg-sky-500 h-2 rounded-full" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row 1 -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div class="card p-5 lg:col-span-2">
+        <div class="mb-3">
+          <h3 class="text-base font-bold text-slate-800">Monthly Participant Accomplishment</h3>
+          <p class="text-xs text-slate-500">Grouped by completion month (Gender stacked)</p>
+        </div>
+        <div class="h-72">
+          <canvas id="monthlyChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <h3 class="text-base font-bold text-slate-800">Participants by Modality</h3>
+        <p class="text-xs text-slate-500 mb-3">Online vs. Face-to-Face vs. Hybrid</p>
+        <div class="h-72 flex items-center justify-center">
+          <canvas id="modalityChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row 2 -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="card p-5">
+        <h3 class="text-base font-bold text-slate-800">Participants by Client Type</h3>
+        <p class="text-xs text-slate-500 mb-3">Breakdown across target client groups</p>
+        <div class="h-72">
+          <canvas id="clientChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <h3 class="text-base font-bold text-slate-800">Participants by Sub-Category</h3>
+        <p class="text-xs text-slate-500 mb-3">Program focus areas &amp; RLTDP</p>
+        <div class="h-72">
+          <canvas id="subCatChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Data Table -->
+    <section class="card overflow-hidden">
+      <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h3 class="text-base font-bold text-slate-800">Program Monitoring Master List</h3>
+          <p id="tableCountText" class="text-xs text-slate-500">Showing 0 entries</p>
+        </div>
+        <div class="text-xs text-slate-500">
+        </div>
+      </div>
+      <div class="overflow-x-auto custom-scrollbar max-h-[520px]">
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 sticky top-0 z-10 shadow-sm">
+            <tr>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">No.</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase min-w-[260px]">Program Name</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Modality</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Client Type</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">OPCR Category</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase">Date Conducted</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-pink-600 uppercase">Female</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-sky-600 uppercase">Male</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-slate-900 uppercase">Actual</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. GOOGLE SHEETS LIVE SYNC CONFIGURATION
+    // Paste your Apps Script Web App (/exec) URL or Google Sheet link below:
+    // =========================================================================
+    const GOOGLE_SHEET_URL = "https://docs.google.com/spreadsheets/d/1qSOpg5ZTeflVT-egLUHNKl9C0mADBHY8o4KuuMlGrlM/edit?usp=sharing"; // <-- PASTE YOUR LINK HERE
+    const AUTO_REFRESH_MINUTES = 5;
+
+    // =========================================================================
+    // 2. EMBEDDED SNAPSHOT (Fallback if offline)
+    // =========================================================================
+    const FALLBACK_CSV = `NO,Program Name,Modality,Client Type,Sub category,OPCR Category,Date Conducted,Month,Month in Numbers,Year Conducted,Female,Male,Actual Accomplishment,
+1,"Workshop on the Development of PTTQF Competency Standard, Institutional Assessment, and Training and Assessment Guidelines",Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"January 19-30, 2026",January,1,2026,36,29,65,"-(65) Workshop on the Development of PTTQF Competency Standard, Institutional Assessment, and Training and Assessment Guidelines"
+2,Training on Khan Academy (KA) Teacher Dashboard,Online,Learning Facilitators,Teaching and Learning,Capability building Program,"January 22, 2026",January,1,2026,19,19,38,- (38) Training on Khan Academy (KA) Teacher Dashboard
+3,Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 1,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"March 9-13, 2026",March,3,2026,8,15,23,-(23) Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 1
+4,Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 1,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"March 16-20, 2026",March,3,2026,8,15,23,-(23) Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 1
+5,Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 2,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"April 6-10, 2026",April,4,2026,4,20,24,-(24) Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 2
+6,Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 2,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"April 13-16, 2026",April,4,2026,4,20,24,-(24) Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 2
+7,Trainers Methodology Level I (Regular),Online,Others,Trainers Methodology,New Trainers,"April 6 - May 8, 2026",April & May,4 & 5,2026,3,6,9,-(9) Trainers Methodology Level I (Regular)
+8,"Validation on the developed Competency Standards, Institutional Assessment, and Training and Assessment Guidelines of the 2024 PTTQF",Online,Learning Facilitators,Teaching and Learning,Capability building Program,"April 13-24, 2026",April,4,2026,18,18,36,"-(36) Validation on the developed Competency Standards, Institutional Assessment, and Training and Assessment Guidelines of the 2024 PTTQF"
+9,Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 3,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"April 20-23, 2026",April,4,2026,2,16,18,-(18) Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 3
+10,Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 3,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"April 27-30, 2026",April,4,2026,3,16,19,-(19) Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 3
+11,Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 4,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"May 11-14, 2026",May,5,2026,3,15,18,-(18) Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 4
+12,Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 4,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"May 18-21, 2026",May,5,2026,3,12,15,-(15) Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 4
+13,Development and Standardization of Trainer's Methodology Level II (TM II) for Language Trainers,Online,Learning Facilitators,Trainers Methodology,Capability building Program,April to June 2026,April to June,4-6,2026,12,5,17,-(17) Development and Standardization of Trainer's Methodology Level II (TM II) for Language Trainers
+14,"Workshop on Gender and Social Safeguard Policies (Luzon, Visayas, Mindanao) Batch 1",Face-to-Face,Support Services,Support Services,Capability building Program,"May 4-7, 2026",May,5,2026,26,8,34,"-(34) Workshop on Gender and Social Safeguard Policies (Luzon, Visayas, Mindanao) Batch 1"
+15,TM I Calibration,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"April 20-22, 2026",April,4,2026,27,21,48,-(48) Trainers Methodology I Calibration
+16,Regional Lead Trainers of Early Childhood Care and Development Services (ECCDS) NC IIl,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"May 10-16, 2026",May,5,2026,28,7,35,-(35) Regional Lead Trainers of Early Childhood Care and Development Services (ECCDS) NC IIl
+17,"Workshop on Gender and Social Safeguard Policies (Luzon, Visayas, Mindanao) Batch 2",Face-to-Face,Support Services,Support Services,Capability building Program,"May 18-21, 2026",May,5,2026,27,12,39,"-(39) Workshop on Gender and Social Safeguard Policies (Luzon, Visayas, Mindanao) Batch 2"
+18,Training of trainers in Collaborative Robotics,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"May 25-29, 2026",May,5,2026,5,14,19,-(19) Training of trainers in Collaborative Robotics
+19,"Workshop on Gender and Social Safeguard Policies (Luzon, Visayas, Mindanao) Batch 3",Face-to-Face,Support Services,Support Services,Capability building Program,"June 1-4, 2026",June,6,2026,29,9,38,"-(38) Workshop on Gender and Social Safeguard Policies (Luzon, Visayas, Mindanao) Batch 3"
+20,Leadership Workshop - Implementing a Digital TVET Framework - Batch 2,Face-to-Face,Executive,Teaching and Learning,Capability building Program,"June 15-17, 2026",June,6,2026,16,21,37,-(37) Leadership Workshop - Implementing a Digital TVET Framework - Stage 2
+21,Training of Trainers on 2D/3D Drafting & Design using AutoCAD (Intermediate Level),Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"June 15-18, 2026",June,6,2026,3,17,20,-(20) Training of Trainers on 2D/3D Drafting & Design using AutoCAD (Intermediate)
+22,Training of Trainers on 3D Mechanical Design Using Autodesk Inventor (Intermediate Level),Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"June 22-25, 2026",June,6,2026,3,17,20,-(20) Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Intermediate)
+,Second Semester,,,,,,,,,,,,
+23,Training on the Development of Institutional Assessment Tools for ECCDS NC III,Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"July 20-23, 2026",July,7,2026,7,3,10,-(10) Training on the Development of Institutional Assessment Tools for ECCDS NC III
+24,Training on the Development of Learning Materials and Teacher's Toolbox for ECCDS NC III,Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"July 27-30, 2026",July,7,2026,7,3,10,-(10) Training on the Development of Learning Materials and Teacher's Toolbox for ECCDS NC III
+25,Capability Building Program on L'Oreal Global Color Certification for TESDA Trainers and Assessors of Hairdressing NC III,Online,Learning Facilitators,Teaching and Learning,Capability building Program,"July 21 to Sept. 23, 2026",July - Sept.,7-9,2026,13,7,20,-(20) Capability Building Program on L'Oreal Global Color Certification for TESDA Trainers and Assessors of Hairdressing NC III
+26,RLTDP on Automotive Servicing (Chassis Diagnosis) NC III,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"August 10-21, 2026",August,8,2026,1,27,28,-(28) RLTDP on Automotive Servicing (Chassis Diagnosis) NC III
+27,Capability Building Program for Trainers in Using English as Medium of Instruction in TVET,Online,Learning Facilitators,Capability-Building Programs,Capability building Program,"May 18 to August 20, 2026",May - August,5-8,2026,24,6,30,-(30) Capability Building Program for Trainers in Using English as Medium of Instruction in TVET
+28,RLTDP on Seaweed Food Processing NC II,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"August 3-19, 2026",August,8,2026,16,6,22,-(22) RLTDP on Seaweed Food Processing NC II
+29,TOT on ISO 9606 Welding Qualification,Face-to-Face,Learning Facilitators,Skills Upgrading and Industry Immersion,Skills Upgrading,"August 3, 2026 - September 25, 2026",Aug. - Sept.,8 & 9,2026,2,4,6,-(6) TOT on ISO 9606 Welding Qualification
+30,Workshop for the Development of Training Plan and Preparation of Training Cost for the Microsoft Courses on Artificial Intelligence and Cybersecurity,Online,Support Services,Technology Trends and Digital Skills,Capability building Program,"August 17-21, 2026",August,8,2026,2,2,4,-(4) Workshop for the Development of Training Plan and Preparation of Training Cost for the Microsoft Courses on Artificial Intelligence and Cybersecurity
+31,Module 1: Facilitating Implementation of Training Policies and Procedures leading to Trainers Methodology III,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"August 17-20, 2026",August,8,2026,8,10,18,-(18) Module 1: Facilitating Implementation of Training Policies and Procedures leading to Trainers Methodology III
+32,Trainers Methodology Level І (In-Company Trainer),Online,Learning Facilitators,RLTDP,New Trainers,"August 10-20, 2026",August,8,2026,9,18,27,-(27) Trainers Methodology Level І (In-Company Trainer)
+33,Unilab Training & Assessment,Online,Others,Teaching and Learning,New Trainers,"September 7-8, 2026",September,9,2026,11,1,12,-(12) Unilab Training & Assessment
+34,RLTDP on Food and Beverage Services NC II,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"September 13-30, 2026",September,9,2026,25,10,35,-(35) RLTDP on Food and Beverage Services NC II
+35,Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 5,Online,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"September 14-17, 2026",September,9,2026,2,19,21,-(21) Training of Trainers on 2D/3D Drafting & Design using AutoCAD Batch 5
+36,Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 5,Online,Learning Facilitators,Technology Trends and Digital Skills,Capability building Program,"September 21-24, 2026",September,9,2026,2,19,21,-(21) Training of Trainers on 3D Mechanical Design using Autodesk Inventor (Basic) - Batch 5
+37,Module 4: Nurturing and Capacitating Trainers and Assessors leading to Trainers Methodology Level III,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"September 21-24, 2026",September,9,2026,8,7,15,-(15) Module 4: Nurturing and Capacitating Trainers and Assessors leading to Trainers Methodology Level III
+38,"Data in Action: Effective Gathering Tools, Analytical Methods, and Synthesis Approaches Utilizing AI for Learning Materials Development",Online,Learning Facilitators,Technology Trends and Digital Skills,Skills Upgrading,"September 23, 2026",September,9,2026,8,6,14,"-(14) Data in Action: Effective Gathering Tools, Analytical Methods, and Synthesis Approaches Utilizing AI for Learning Materials Development"
+39,Delivering Precise and Proper Communication and Interview,Online,Learning Facilitators,Teaching and Learning,Skills Upgrading,"September 24, 2026",September,9,2026,8,6,14,-(14) Delivering Precise and Proper Communication and Interview
+40,Evaluate Existing Training Materials Effectively and Develop an Enhanced Training Package,Online,Learning Facilitators,Teaching and Learning,Skills Upgrading,"September 29, 2026",September,9,2026,8,6,14,-(14) Evaluate Existing Training Materials Effectively and Develop an Enhanced Training Package
+41,"Green Skills: Think, Create, and Lead",Online,Learning Facilitators,Teaching and Learning,Skills Upgrading,"September 30, 2026",September,9,2026,8,6,14,-(14) Evaluate Existing Training Materials Effectively and Develop an Enhanced Training Package
+42,Trainer's Methodology Level II COC 4,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"September 18, 23-26, 2026",September,9,2026,10,5,15,-(15) Trainer's Methodology Level II COC 4
+43,Trainer's Methodology Level II COC 1,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"Sept. 28-30, 2026
+Oct. 1-2, 2026",Sept. - Oct.,9-10,2026,10,5,15,-(15) Trainer's Methodology Level II COC 1
+44,Trainer's Methodology Level II COC 2,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"October 12-16, 2026",October,10,2026,10,5,15,-(15) Trainer's Methodology Level II COC 2
+45,Module 5: Evaluating Trainers Performance leading to Trainers Methodology Level III,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"October 5-8, 2026",October,10,2026,8,8,16,-(16) Module 5: Evaluating Trainers Performance leading to Trainers Methodology Level III
+46,RLTDP on Cyber Threat Monitoring NC I,Hybrid,Learning Facilitators,RLTDP,New Trainers,"October 5-15, 2026",October,10,2026,3,29,32,-(32) RLTDP on Cyber Threat Monitoring NC I
+47,CBP on the 2024 Philippine TVET Trainers Qualification Framework (PTTQF),Online,Executive,Capability-Building Programs,Capability building Program,"October 15, 2026",October,10,2026,43,65,108,-(108) CBP on the 2024 Philippine TVET Trainers Qualification Framework (PTTQF)
+48,CBP on Filipino Sign Language,Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"Oct. 19-23, 2026",October,10,2026,19,11,30,-(30) CBP on Filipino Sign Language
+49,CBP on L'Oreal Global Color Certification for TESDA Trainers and Assessors of Hairdressing NC III at the L'Oreal Academy (next phase),Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"Oct. 19-22, 2026",October,10,2026,11,3,14,-(14) CBP on L'Oreal Global Color Certification for TESDA Trainers and Assessors of Hairdressing NC III at the L'Oreal Academy (next phase)
+50,Community-Based Training on L'Oreal Global Color Certification,Face-to-Face,Learning Facilitators,Capability-Building Programs,Capability building Program,Aug. - Dec. 2026,Aug-Dec,8-12,2026,,,55,-(55) Community-Based Training on L'Oreal Global Color Certification
+51,Writing with Insight: Technical Writing for Data-Driven Reports - A Webinar for Professional Teachers,Online,Others,Capability-Building Programs,Capability building Program,"October 3, 2026",October,10,2026,333,157,490,-(490) Writing with Insight: Technical Writing for Data-Driven Reports - A Webinar for Professional Teachers
+52,COC1: Deliver Training Session Leading to Trainers Methodology Level I,Online,Others,Trainers Methodology,Capability building Program,"Oct 19- Nov 17, 2026",Oct. & Nov.,10-11,2026,15,10,25,-(25) COC1: Deliver Training Session Leading to Trainers Methodology Level I
+53,COC 2: Conduct Competency Assessment Leading to Trainers Methodology Level I,Online,Others,Trainers Methodology,Capability building Program,"November 18- 22, 2026",November,11,2026,15,10,25,-(25) COC 2: Conduct Competency Assessment Leading to Trainers Methodology Level I
+54,Trainer's Methodology Level II COC 3,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"Oct. 19 - Nov. 6, 2026",Oct. & Nov.,10-11,2026,15,8,23,-(23) Trainer's Methodology Level II COC 3
+55,Trainer's Methodology Level II COC 5,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"Oct. 19-23, 2026",October,10,2026,16,13,29,-(29) Trainer's Methodology Level II COC 5
+56,Trainer's Methodology Level II COC 6,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"Oct. 19 - Nov. 6, 2026",Oct. & Nov.,10-11,2026,10,13,23,-(23) Trainer's Methodology Level II COC 6
+57,Trainer's Methodology Level II COC 7,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"Oct. 19-23, 2026",Oct. & Nov.,10-11,2026,17,9,26,-(26) Trainer's Methodology Level II COC 7
+58,Module 6: Leading and Coordinating Training and Assessment Evaluation leading to Trainers Methodology Level III,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"October 26-29, 2026",October,10,2026,8,9,17,-(17) Module 6: Leading and Coordinating Training and Assessment Evaluation leading to Trainers Methodology Level III
+59,CBP on Digital Library Management and e-Resource Utilization for LRC Focals,Online,Support Services,Technology Trends and Digital Skills,Capability building Program,"October 22, 2026",October,10,2026,77,20,92,-(92) CBP on Digital Library Management and e-Resource Utilization for LRC Focals
+60,Capability Building Program for UTPRAS Focal,Online,Support Services,Teaching and Learning,Capability building Program,"October 28-29, 2026",October,10,2026,150,84,234,-(234) Capability Building Program for UTPRAS Focal
+61,Training the Use of OpenProject,Online,Executive,Technology Trends and Digital Skills,Capability building Program,"October 20-21, 2026",October,10,2026,27,35,62,-(62) Performance Monitoring and Evaluation
+,Training the Use of OpenProject,Online,Supervisory,Technology Trends and Digital Skills,,"October 20-21, 2026",October,10,2026,27,27,54,-(54) Performance Monitoring and Evaluation
+,Training the Use of OpenProject,Online,Support Services,Technology Trends and Digital Skills,,"October 20-21, 2026",October,10,2026,110,88,198,-(198) Performance Monitoring and Evaluation
+62,Special In-Country Training on Welding Instructors Training Utilizing SEABERY Welding Simulator,Face-to-Face,Learning Facilitators,Technology Trends and Digital Skills,Skills Upgrading,"October 19-22, 2026",October,10,2026,1,17,18,-(18) Special In-Country Training on Welding Instructors Training Utilizing SEABERY Welding Simulator
+63,Development of Multimedia and Interactive Learning Materials (In-house Training) Batch 1,Face-to-Face,Support Services,Technology Trends and Digital Skills,Capability building Program,"October 26-29, 2026",October,10,2026,10,15,25,-(25) Development of Multimedia and Interactive Learning Materials (In-house Training) Batch 1
+64,Development of Multimedia and Interactive Learning Materials (In-house Training) Batch 2,Face-to-Face,Support Services,Technology Trends and Digital Skills,Capability building Program,"November 9-12, 2026",November,11,2026,10,15,25,-(25) Development of Multimedia and Interactive Learning Materials (In-house Training) Batch 2
+65,AI for Teaching and Office Optimization,Online,Executive,Technology Trends and Digital Skills,Capability building Program,"November 11, 2026",November,11,2026,11,11,22,-(22) AI for Teaching and Office Optimization
+,AI for Teaching and Office Optimization,Online,Supervisory,Technology Trends and Digital Skills,,"November 11, 2026",November,11,2026,6,4,10,-(10) AI for Teaching and Office Optimization
+,AI for Teaching and Office Optimization,Online,Learning Facilitators,Technology Trends and Digital Skills,,"November 11, 2026",November,11,2026,112,95,207,-(207) AI for Teaching and Office Optimization
+,AI for Teaching and Office Optimization,Online,Support Services,Technology Trends and Digital Skills,,"November 11, 2026",November,11,2026,106,60,166,-(166) AI for Teaching and Office Optimization
+66,Module 7: Facilitating Assessment Moderation leading to Trainers Methodology Level III,Online,Learning Facilitators,Trainers Methodology,Capability building Program,"November 9-12, 2026",November,11,2026,8,9,17,-(17) Module 7: Facilitating Assessment Moderation leading to Trainers Methodology Level III
+67,Capability-Building Program on Research,Online,Support Services,Research,Capability building Program,"November 10-11, 2026",November,11,2026,82,90,172,-(172) Capability-Building Program on Research
+68,Training of Trainers on Khan Academy's Foundational Skills Bridge Program,Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"November 9-13, 2026",November,11,2026,19,9,28,-(28) Training of Trainers on Khan Academy's Foundational Skills Bridge Program
+69,DELM: Development of Course Outline and Instructional Design,Face-to-Face,Support Services,Technology Trends and Digital Skills,Capability building Program,"November 23-25, 2026",November,11,2026,15,24,39,-(34) Development of Multimedia and Interactive Learning Materials (In-house Training) Batch 3
+70,RLTDP on Bookkeeping for Sangguniang Kabataan Financial Transactions NC II,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"Nov. 24 - Dec. 1, 2026",November,11,2026,23,5,28,-(28) RLTDP on Bookkeeping for Sangguniang Kabataan Financial Transactions NC II
+71,RLTDP on Food Production (Bread and Patisserie) NC II,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"Nov. 24 - Dec. 3, 2026",November,11,2026,26,7,33,-(33) RLTDP on Food Production (Bread and Patisserie) NC II
+72,RLTDP on Data Collection NC II,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"Nov. 24 - Dec. 1, 2026",November,11,2026,10,17,27,-(27) RLTDP on Data Collection NC II
+73,RLTDP on PV Systems Design NC III,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"Nov. 24 - Dec. 3, 2026",November,11,2026,2,17,19,-(19) RLTDP on PV Systems Design NC III
+74,RLTDP on PV Systems Servicing NC III,Face-to-Face,Learning Facilitators,RLTDP,New Trainers,"Nov. 24 - Dec. 3, 2026",November,11,2026,2,17,19,-(19) RLTDP on PV Systems Servicing NC III
+75,Train LOKAL - Capability-Building Program (Localized Opportunities For Knowledge Access And Lifelong Learning (Train Lokal) To Promote Local Government Unit (LGU) - Led Skills Training),Face-to-Face,Support Services,Capability-Building Programs,Capability building Program,"December 7-11, 2026",December,12,2026,15,22,37,-(37) Train LOKAL - Capability-Building Program (Localized Opportunities For Knowledge Access And Lifelong Learning (Train Lokal) To Promote Local Government Unit (LGU) - Led Skills Training)
+76,Training of Trainers on Khan Academy's Foundational Skills Bridge Program,Face-to-Face,Learning Facilitators,Teaching and Learning,Capability building Program,"December 7-11, 2026",December,12,2026,17,10,27,-(27) Training of Trainers on Khan Academy's Foundational Skills Bridge Program
+77,DELM: Course Evaluation and Testing,Face-to-Face,Support Services,Technology Trends and Digital Skills,Capability building Program,"December 8-11, 2026",December,12,2026,25,15,40,-(40) DELM: Course Evaluation and Testing`;
+
+    let rawData = [];
+    const monthNames = {1:"Jan",2:"Feb",3:"Mar",4:"Apr",5:"May",6:"Jun",7:"Jul",8:"Aug",9:"Sep",10:"Oct",11:"Nov",12:"Dec"};
+    const charts = {};
+
+    function parseCsvMatrix(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ",") {
+            row.push(field);
+            field = "";
+          } else if (ch === "\r" && next === "\n") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+            i++;
+          } else if (ch === "\n" || ch === "\r") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function normalizeModality(val) {
+      const v = (val || "").trim().toLowerCase();
+      if (v === "online") return "Online";
+      if (v === "hybrid") return "Hybrid";
+      if (v.includes("face")) return "Face-to-Face";
+      return (val || "Unspecified").trim();
+    }
+
+    function parseMonthOrder(monthNumStr, monthTextStr) {
+      const nums = (monthNumStr || "").match(/\d+/g);
+      if (nums && nums.length > 0) return Number(nums[nums.length - 1]);
+      const t = (monthTextStr || "").toLowerCase();
+      const map = [
+        ["dec",12],["nov",11],["oct",10],["sep",9],["aug",8],["jul",7],
+        ["jun",6],["may",5],["apr",4],["mar",3],["feb",2],["jan",1]
+      ];
+      let bestPos = -1, bestMonth = 99;
+      for (const [abbr, num] of map) {
+        const idx = t.lastIndexOf(abbr);
+        if (idx > bestPos) { bestPos = idx; bestMonth = num; }
+      }
+      return bestMonth;
+    }
+
+    function parseNum(val) {
+      const cleaned = (val || "").toString().replace(/,/g, "").trim();
+      if (cleaned === "") return null;
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : null;
+    }
+
+    function parseRecordsFromMatrix(matrix) {
+      const headerIdx = matrix.findIndex(r => {
+        const cells = r.map(c => (c || "").toString().trim().toLowerCase());
+        const hasProg = cells.some(c =>
+          c === "program name" || c === "program title" || c === "training program" || c === "title of program" || c === "program"
+        );
+        const hasMetric = cells.some(c =>
+          c === "modality" || c === "female" || c === "male" || c.includes("actual")
+        );
+        return hasProg && hasMetric;
+      });
+
+      if (headerIdx === -1) {
+        const preview = (matrix[0] || []).slice(0, 4).join(", ");
+        throw new Error(`Header not found (row 1: ${preview || "empty"})`);
+      }
+
+      const headers = matrix[headerIdx].map(h => (h || "").toString().trim().toLowerCase());
+      const col = (aliases) => {
+        const list = Array.isArray(aliases) ? aliases : [aliases];
+        for (const name of list) {
+          const exact = headers.findIndex(h => h === name);
+          if (exact !== -1) return exact;
+        }
+        for (const name of list) {
+          const partial = headers.findIndex(h => h.includes(name));
+          if (partial !== -1) return partial;
+        }
+        return -1;
+      };
+
+      const iNo = col(["no", "no.", "#"]);
+      const iProg = col(["program name", "program title", "training program", "title of program", "program"]);
+      const iMod = col(["modality", "mode of delivery", "delivery"]);
+      const iClient = col(["client type", "target client", "client"]);
+      const iSub = col(["sub category", "sub-category", "subcategory"]);
+      const iOpcr = col(["opcr category", "opcr"]);
+      const iDate = col(["date conducted", "date", "duration"]);
+      const iMonth = col(["month"]);
+      const iMonthNum = col(["month in numbers", "month no", "month #"]);
+      const iFemale = col(["female"]);
+      const iMale = col(["male"]);
+      const iActual = col(["actual accomplishment", "actual", "accomplishment", "total participants", "total"]);
+
+      const records = [];
+      let currentSem = "1st Semester";
+      let lastProgKey = "";
+      let lastOpcr = "Unspecified";
+      let subCount = 1;
+
+      for (let r = headerIdx + 1; r < matrix.length; r++) {
+        const row = matrix[r];
+        const joined = row.join("").trim().toLowerCase();
+        if (!joined) continue;
+
+        if (joined.includes("second semester") || joined.includes("2nd semester")) {
+          currentSem = "2nd Semester";
+          continue;
+        }
+        if (joined.includes("first semester") || joined.includes("1st semester")) {
+          currentSem = "1st Semester";
+          continue;
+        }
+
+        const progName = (row[iProg] || "").toString().trim();
+        if (!progName || progName.toLowerCase() === "total" || progName.toLowerCase() === "grand total") continue;
+
+        const rawNo = iNo >= 0 ? (row[iNo] || "").toString().trim() : "";
+        let displayNo = rawNo || String(records.length + 1);
+        if (rawNo) {
+          lastProgKey = rawNo;
+          subCount = 1;
+        } else if (iNo >= 0 && lastProgKey) {
+          subCount++;
+          displayNo = `${lastProgKey} (${subCount})`;
+        }
+
+        const rawOpcr = iOpcr >= 0 ? (row[iOpcr] || "").toString().trim() : "";
+        if (rawOpcr) lastOpcr = rawOpcr;
+
+        const monthStr = iMonth >= 0 ? (row[iMonth] || "").toString().trim() : "";
+        const monthNumStr = iMonthNum >= 0 ? (row[iMonthNum] || "").toString().trim() : "";
+        const monthOrder = parseMonthOrder(monthNumStr, monthStr);
+        const sem = monthOrder >= 7 && monthOrder <= 12 ? "2nd Semester" : currentSem;
+
+        const fVal = iFemale >= 0 ? parseNum(row[iFemale]) : null;
+        const mVal = iMale >= 0 ? parseNum(row[iMale]) : null;
+        const parsedActual = iActual >= 0 ? parseNum(row[iActual]) : null;
+        const actualVal = parsedActual !== null ? parsedActual : ((fVal ?? 0) + (mVal ?? 0));
+
+        records.push({
+          id: records.length + 1,
+          no: displayNo,
+          progKey: lastProgKey || String(records.length + 1),
+          name: progName.replace(/\s+/g, " "),
+          modality: normalizeModality(iMod >= 0 ? row[iMod] : ""),
+          client: (iClient >= 0 ? (row[iClient] || "").toString() : "").trim() || "Unspecified",
+          sub: (iSub >= 0 ? (row[iSub] || "").toString() : "").trim() || "Unspecified",
+          opcr: rawOpcr || lastOpcr || "Unspecified",
+          date: (iDate >= 0 ? (row[iDate] || "").toString() : "").trim().replace(/\r?\n/g, " / ") || "TBA",
+          month: monthStr || "TBA",
+          monthOrder,
+          sem,
+          hasGender: fVal !== null || mVal !== null,
+          f: fVal ?? 0,
+          m: mVal ?? 0,
+          actual: actualVal
+        });
+      }
+      return records;
+    }
+
+    function parseSheetTarget(url) {
+      const trimmed = (url || "").trim();
+      if (!trimmed) return null;
+
+      if (trimmed.includes("/spreadsheets/d/e/")) {
+        let csvUrl = trimmed.replace(/\/pubhtml\b/, "/pub");
+        if (csvUrl.includes("output=csv")) return { csvUrl, sheetId: null, gid: null };
+        const sep = csvUrl.includes("?") ? "&" : "?";
+        return { csvUrl: `${csvUrl}${sep}output=csv`, sheetId: null, gid: null };
+      }
+
+      const idMatch = trimmed.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (idMatch && idMatch[1] !== "e") {
+        const sheetId = idMatch[1];
+        const gidMatch = trimmed.match(/gid=(\d+)/);
+        const gid = gidMatch ? gidMatch[1] : null;
+        const gidParam = gid ? `&gid=${gid}` : "";
+        return {
+          csvUrl: `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv${gidParam}`,
+          sheetId,
+          gid
+        };
+      }
+
+      return { csvUrl: trimmed, sheetId: null, gid: null };
+    }
+
+    function fetchViaGvizJsonp(sheetId, gid) {
+      return new Promise((resolve, reject) => {
+        const cbName = `nttaGvizCb_${Date.now()}`;
+        const script = document.createElement("script");
+        const timeout = setTimeout(() => { cleanup(); reject(new Error("Sheet JSONP timeout")); }, 8000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (resp) => {
+          cleanup();
+          try {
+            if (!resp || resp.status === "error" || !resp.table) {
+              return reject(new Error("Sheet not public (Anyone with link)"));
+            }
+            const matrix = [];
+            const colLabels = (resp.table.cols || []).map(c => c.label || "");
+            if (colLabels.some(l => l.trim() !== "")) matrix.push(colLabels);
+            (resp.table.rows || []).forEach(r => {
+              matrix.push((r.c || []).map(cell => {
+                if (!cell) return "";
+                if (cell.f != null && typeof cell.v === "string" && cell.v.startsWith("Date(")) return cell.f;
+                return cell.v == null ? "" : String(cell.v);
+              }));
+            });
+            resolve(parseRecordsFromMatrix(matrix));
+          } catch (e) {
+            reject(e);
+          }
+        };
+
+        const gidParam = gid ? `&gid=${gid}` : "";
+        script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=responseHandler:${cbName}${gidParam}&t=${Date.now()}`;
+        script.onerror = () => { cleanup(); reject(new Error("Sheet blocked or private")); };
+        document.head.appendChild(script);
+      });
+    }
+
+    function fetchViaAppsScriptJsonp(baseUrl) {
+      return new Promise((resolve, reject) => {
+        const cbName = `nttaExecCb_${Date.now()}`;
+        const script = document.createElement("script");
+        const timeout = setTimeout(() => { cleanup(); reject(new Error("Apps Script JSONP timeout (re-deploy New version)")); }, 10000);
+
+        function cleanup() {
+          clearTimeout(timeout);
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        }
+
+        window[cbName] = (matrix) => {
+          cleanup();
+          try {
+            resolve(parseRecordsFromMatrix(matrix));
+          } catch (e) {
+            reject(e);
+          }
+        };
+
+        const sep = baseUrl.includes("?") ? "&" : "?";
+        script.src = `${baseUrl}${sep}callback=${cbName}&t=${Date.now()}`;
+        script.onerror = () => { cleanup(); reject(new Error("Apps Script blocked (set access: Anyone)")); };
+        document.head.appendChild(script);
+      });
+    }
+
+    function setSyncStatus(isLive, message) {
+      const dot = document.getElementById("syncDot");
+      const text = document.getElementById("syncText");
+      const badge = document.getElementById("syncStatusBadge");
+      dot.className = isLive
+        ? "w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"
+        : "w-2 h-2 rounded-full bg-amber-300 shrink-0";
+      text.textContent = message;
+      badge.title = message;
+    }
+
+    function populateFilters() {
+      const fill = (elId, defaultLabel, values) => {
+        const sel = document.getElementById(elId);
+        const prev = sel.value;
+        sel.innerHTML = `<option value="All">${defaultLabel}</option>`;
+        [...new Set(values)].sort().forEach(val => {
+          const opt = document.createElement("option");
+          opt.value = val;
+          opt.textContent = val;
+          sel.appendChild(opt);
+        });
+        if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+      };
+      fill("modalityFilter", "All Modalities", rawData.map(d => d.modality));
+      fill("clientFilter", "All Client Types", rawData.map(d => d.client));
+      fill("opcrFilter", "All Categories", rawData.map(d => d.opcr));
+    }
+
+    function getFilteredData() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const sem = document.getElementById("semesterFilter").value;
+      const mod = document.getElementById("modalityFilter").value;
+      const cli = document.getElementById("clientFilter").value;
+      const opcr = document.getElementById("opcrFilter").value;
+
+      return rawData.filter(d => {
+        if (sem !== "All" && d.sem !== sem) return false;
+        if (mod !== "All" && d.modality !== mod) return false;
+        if (cli !== "All" && d.client !== cli) return false;
+        if (opcr !== "All" && d.opcr !== opcr) return false;
+        if (q && !(d.name.toLowerCase().includes(q) || d.sub.toLowerCase().includes(q) || d.no.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    function updateKPIs(data) {
+      const totalActual = data.reduce((s, d) => s + d.actual, 0);
+      const totalF = data.reduce((s, d) => s + d.f, 0);
+      const totalM = data.reduce((s, d) => s + d.m, 0);
+      const genderSum = totalF + totalM || 1;
+      const fPct = ((totalF / genderSum) * 100).toFixed(1);
+      const mPct = ((totalM / genderSum) * 100).toFixed(1);
+      const distinctProgs = new Set(data.map(d => d.progKey)).size;
+
+      document.getElementById("kpiTotalParticipants").textContent = totalActual.toLocaleString();
+      document.getElementById("kpiParticipantsSub").textContent = `Across ${data.length} monitoring record(s)`;
+      document.getElementById("kpiPrograms").textContent = distinctProgs;
+      document.getElementById("kpiProgramsSub").textContent = `${data.length} total segment(s)`;
+
+      document.getElementById("kpiFemale").textContent = totalF.toLocaleString();
+      document.getElementById("kpiFemalePct").textContent = `${fPct}%`;
+      document.getElementById("kpiFemaleBar").style.width = `${fPct}%`;
+
+      document.getElementById("kpiMale").textContent = totalM.toLocaleString();
+      document.getElementById("kpiMalePct").textContent = `${mPct}%`;
+      document.getElementById("kpiMaleBar").style.width = `${mPct}%`;
+    }
+
+    function renderCharts(data) {
+      const allMonths = [1,2,3,4,5,6,7,8,9,10,11,12];
+      const activeMonths = allMonths.filter(m => data.some(d => d.monthOrder === m));
+      const monthsToPlot = activeMonths.length > 0 ? activeMonths : allMonths;
+
+      const fByMonth = monthsToPlot.map(m => data.filter(d => d.monthOrder === m).reduce((s, d) => s + d.f, 0));
+      const mByMonth = monthsToPlot.map(m => data.filter(d => d.monthOrder === m).reduce((s, d) => s + d.m, 0));
+      const unallocatedByMonth = monthsToPlot.map(m =>
+        data.filter(d => d.monthOrder === m && !d.hasGender).reduce((s, d) => s + d.actual, 0)
+      );
+
+      const monthlyDatasets = [
+        { label: "Female", data: fByMonth, backgroundColor: "#ec4899", borderRadius: 4 },
+        { label: "Male", data: mByMonth, backgroundColor: "#0284c7", borderRadius: 4 }
+      ];
+      if (unallocatedByMonth.some(v => v > 0)) {
+        monthlyDatasets.push({ label: "Unspecified Gender", data: unallocatedByMonth, backgroundColor: "#94a3b8", borderRadius: 4 });
+      }
+
+      if (charts.monthly) charts.monthly.destroy();
+      charts.monthly = new Chart(document.getElementById("monthlyChart"), {
+        type: "bar",
+        data: { labels: monthsToPlot.map(m => monthNames[m]), datasets: monthlyDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true } },
+          plugins: { legend: { position: "top" } }
+        }
+      });
+
+      const modMap = {};
+      data.forEach(d => { modMap[d.modality] = (modMap[d.modality] || 0) + d.actual; });
+      if (charts.modality) charts.modality.destroy();
+      charts.modality = new Chart(document.getElementById("modalityChart"), {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(modMap),
+          datasets: [{
+            data: Object.values(modMap),
+            backgroundColor: ["#1e40af", "#f59e0b", "#10b981", "#64748b"],
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom" } }
+        }
+      });
+
+      const cliMap = {};
+      data.filter(d => d.actual > 0).forEach(d => { cliMap[d.client] = (cliMap[d.client] || 0) + d.actual; });
+      const cliEntries = Object.entries(cliMap).sort((a, b) => b[1] - a[1]);
+      if (charts.client) charts.client.destroy();
+      charts.client = new Chart(document.getElementById("clientChart"), {
+        type: "bar",
+        data: {
+          labels: cliEntries.map(e => e[0]),
+          datasets: [{ label: "Participants", data: cliEntries.map(e => e[1]), backgroundColor: "#0f3460", borderRadius: 4 }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+
+      const subMap = {};
+      data.filter(d => d.actual > 0).forEach(d => { subMap[d.sub] = (subMap[d.sub] || 0) + d.actual; });
+      const subEntries = Object.entries(subMap).sort((a, b) => b[1] - a[1]);
+      if (charts.subCat) charts.subCat.destroy();
+      charts.subCat = new Chart(document.getElementById("subCatChart"), {
+        type: "bar",
+        data: {
+          labels: subEntries.map(e => e[0]),
+          datasets: [{ label: "Participants", data: subEntries.map(e => e[1]), backgroundColor: "#2563eb", borderRadius: 4 }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true } }
+        }
+      });
+    }
+
+    function renderTable(data) {
+      const tbody = document.getElementById("tableBody");
+      document.getElementById("tableCountText").textContent = `Showing ${data.length} of ${rawData.length} entries`;
+
+      if (data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">No programs match the selected filters.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = data.map(d => {
+        const modBadge = d.modality === "Online"
+          ? "bg-blue-50 text-blue-700 border-blue-200"
+          : d.modality === "Hybrid"
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : "bg-amber-50 text-amber-800 border-amber-200";
+
+        const actualCell = d.actual > 0
+          ? `<span class="font-bold text-slate-900">${d.actual.toLocaleString()}</span>`
+          : `<span class="text-xs px-2 py-0.5 rounded bg-slate-100 text-slate-500">Pending</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 text-slate-500 font-medium">${d.no}</td>
+            <td class="px-4 py-3 font-medium text-slate-800">${d.name}</td>
+            <td class="px-4 py-3"><span class="inline-block px-2 py-0.5 text-xs font-medium rounded-full border ${modBadge}">${d.modality}</span></td>
+            <td class="px-4 py-3 text-slate-600">${d.client}</td>
+            <td class="px-4 py-3 text-slate-600">${d.opcr}</td>
+            <td class="px-4 py-3 text-slate-600 whitespace-nowrap">${d.date}</td>
+            <td class="px-4 py-3 text-right text-pink-700 font-medium">${d.hasGender ? d.f : "-"}</td>
+            <td class="px-4 py-3 text-right text-sky-700 font-medium">${d.hasGender ? d.m : "-"}</td>
+            <td class="px-4 py-3 text-right">${actualCell}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateDashboard() {
+      const filtered = getFilteredData();
+      updateKPIs(filtered);
+      renderCharts(filtered);
+      renderTable(filtered);
+    }
+
+    async function loadDataFromSheetOrFallback() {
+      const target = parseSheetTarget(GOOGLE_SHEET_URL);
+      if (!target) {
+        rawData = parseRecordsFromMatrix(parseCsvMatrix(FALLBACK_CSV));
+        populateFilters();
+        updateDashboard();
+        setSyncStatus(false, "Snapshot Mode (Add Google Sheet URL to sync live)");
+        return;
+      }
+
+      try {
+        let parsed = [];
+        try {
+          const separator = target.csvUrl.includes("?") ? "&" : "?";
+          const res = await fetch(`${target.csvUrl}${separator}t=${Date.now()}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const csvText = await res.text();
+          if (csvText.trim().startsWith("<")) throw new Error("Requires login (set Who has access: Anyone)");
+          parsed = parseRecordsFromMatrix(parseCsvMatrix(csvText));
+        } catch (fetchErr) {
+          if (target.sheetId) {
+            parsed = await fetchViaGvizJsonp(target.sheetId, target.gid);
+          } else if (GOOGLE_SHEET_URL.includes("script.google.com")) {
+            parsed = await fetchViaAppsScriptJsonp(GOOGLE_SHEET_URL.trim());
+          } else {
+            throw fetchErr;
+          }
+        }
+
+        if (parsed.length === 0) throw new Error("No program rows found");
+        rawData = parsed;
+        populateFilters();
+        updateDashboard();
+        const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        setSyncStatus(true, `Live Google Sheets Sync (${now})`);
+      } catch (err) {
+        console.error("Google Sheets sync failed:", err);
+        if (rawData.length === 0) {
+          rawData = parseRecordsFromMatrix(parseCsvMatrix(FALLBACK_CSV));
+          populateFilters();
+          updateDashboard();
+        }
+        setSyncStatus(false, `Offline: ${err.message}`);
+      }
+    }
+
+    ["searchInput", "semesterFilter", "modalityFilter", "clientFilter", "opcrFilter"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateDashboard);
+      document.getElementById(id).addEventListener("change", updateDashboard);
+    });
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      document.getElementById("semesterFilter").value = "All";
+      document.getElementById("modalityFilter").value = "All";
+      document.getElementById("clientFilter").value = "All";
+      document.getElementById("opcrFilter").value = "All";
+      updateDashboard();
+    });
+
+    document.getElementById("exportCsvBtn").addEventListener("click", () => {
+      const filtered = getFilteredData();
+      const headers = ["No","Program Name","Modality","Client Type","Sub-Category","OPCR Category","Date Conducted","Semester","Female","Male","Actual Accomplishment"];
+      const rows = filtered.map(d => [
+        d.no, `"${d.name.replace(/"/g, '""')}"`, d.modality, d.client, d.sub, d.opcr, `"${d.date}"`, d.sem,
+        d.hasGender ? d.f : "", d.hasGender ? d.m : "", d.actual
+      ].join(","));
+      const csv = [headers.join(","), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "2026_NTTA_Program_Monitoring.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    loadDataFromSheetOrFallback();
+    if (GOOGLE_SHEET_URL.trim() && AUTO_REFRESH_MINUTES > 0) {
+      setInterval(loadDataFromSheetOrFallback, AUTO_REFRESH_MINUTES * 60 * 1000);
+    }
+  </script>
+</body>
+</html>
